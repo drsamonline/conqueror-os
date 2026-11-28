@@ -1,5 +1,36 @@
 # Changelog
 
+## 3.8.0 — 2026-11-28
+
+### Added — the Journal speaks Hindi and Gujarati
+
+- **The Journal view is localised** (36 new keys; the catalogue is now **171 keys × 3
+  languages**): the heading, the lede, the composer heading, the six entry-type labels,
+  every composer label and the entry placeholder, Save entry / Dictate / Attach image,
+  the mood group's `aria-label`, the filter row's four `aria-label`s, "All tags", the
+  search placeholder, Clear, "On this day", the entries heading with its live count, the
+  empty state, and — per entry — the type label, the mood score and the Edit / Delete
+  actions with the `aria-label`s they carry.
+- **One empty state, not two.** The first paint and every filter change each rendered the
+  same sentence from their own copy of the markup, so a translation could have landed in
+  one path and not the other. Both now call `emptyJournalHtml()`.
+- **Deleted the dead `function renderJournal` and `function entryCard`** that the later
+  `renderJournal = function` / `entryCard = function` assignments overwrote on the very
+  first render — 119 shadowed lines still holding a full set of hard-coded English. The
+  same defect the Library had in 3.6.0 and the Reader in 3.7.0, one view along. The suite
+  asserts one implementation of each and no shadowing function.
+- **`t` is no longer shadowed in the Journal path.** The type-table callbacks and the
+  local `getJournalType(...)` results were all named `t`, so a `t("key","English")` call
+  inside that function would have been a call to a journal type. They are renamed.
+- **`tests/i18n.test.js` 125 → 174 assertions** (49 new), driving a real populated
+  journal as well as an empty one. Eight mutations are all red: an untranslated heading,
+  an untranslated save button, a hard-coded entry-type label, a hard-coded mood
+  `aria-label`, a hard-coded empty state, a dropped Edit `aria-label`, a hard-coded
+  filter `aria-label`, and the dead function put back.
+- **The honest limit is in the doc**: the prompt attached to a journal type is authored
+  content and stays in the language it was written in (only the "Prompt:" label is
+  chrome); the edit modal, the delete confirmation and the toasts are still English.
+
 ## 3.7.0 — 2026-11-26
 
 ### Added — the Reader speaks Hindi and Gujarati, and its dwell clock stops when you leave

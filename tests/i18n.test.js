@@ -412,6 +412,137 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   eq('reader: switching back to English succeeds', w8.I18n.set('en'), true);
   eq('reader: switching back restores the English toolbar', tbText('btn-print'), 'Print');
 
+  /* -------------------------------------------- the Journal view speaks too (v3.8) */
+  /* The same two-implementation defect, one view along: until v3.8 the source held a
+     `function renderJournal` and a `function entryCard` that the later assignments
+     overwrote on the first render — dead code still carrying a full set of English
+     labels, and the copy a search-and-translate pass would have found first. */
+  eq('journal: the source declares exactly one renderJournal',
+    (appjs.match(/renderJournal\s*=\s*function/g) || []).length, 1);
+  eq('journal: no dead renderJournal function shadows it',
+    (appjs.match(/function\s+renderJournal\s*\(/g) || []).length, 0);
+  eq('journal: the source declares exactly one entryCard',
+    (appjs.match(/entryCard\s*=\s*function/g) || []).length, 1);
+  eq('journal: no dead entryCard function shadows it',
+    (appjs.match(/function\s+entryCard\s*\(/g) || []).length, 0);
+
+  const wj = bootAt('#/journal');
+  const dj = wj.document;
+  const JH = () => dj.querySelector('#main h1').textContent.trim();
+  const JLede = () => dj.querySelector('#main .lede').textContent.trim();
+  const JBlockHead = () => dj.querySelector('#main .block h4').textContent.trim();
+  const JTypeOptions = () => [...dj.querySelectorAll('#j-type option')].map(o => o.textContent.trim());
+  const JTabLabels = () => [...dj.querySelectorAll('#journal-filter-tabs button')].map(b => b.textContent.trim());
+  const JSave = () => dj.getElementById('j-save').textContent.trim();
+  const JPlaceholder = () => dj.getElementById('j-text').getAttribute('placeholder');
+  const JMoodAria = () => dj.getElementById('j-mood').getAttribute('aria-label');
+  /* The heading carries a live count in a span ("Entries (0)"), so the count is
+     stripped here and the word is what is asserted. */
+  const JSection = () => [...dj.querySelectorAll('#main .section-title')]
+    .map(e => e.textContent.trim().replace(/\s*\(\d+\)$/, ''));
+  const JEmpty = () => dj.querySelector('#main .empty-state').textContent.trim();
+  const JFilterAria = () => ['jf-from', 'jf-to', 'jf-tag', 'jf-text']
+    .map(id => dj.getElementById(id).getAttribute('aria-label')).join('|');
+  const JClear = () => dj.getElementById('jf-clear').textContent.trim();
+  const JAllTags = () => dj.querySelector('#jf-tag option').textContent.trim();
+  const TYPES = ['Daily Journal', 'Guided Journal', 'Free Writing', 'Reflection', 'Book Journal', 'Exercise Journal'];
+  const TYPE_KEYS = ['daily', 'guided', 'free', 'reflection', 'book', 'exercise'].map(id => 'view.journal.type.' + id);
+
+  eq('journal: it opens in English', JH(), 'Journal');
+  eq('journal: its lede is English', JLede(),
+    'A running record — reflections, setbacks and daily notes. Markdown supported, including [[wiki links]].');
+  eq('journal: the composer heading is English', JBlockHead(), 'New entry');
+  eq('journal: the six entry types are English', JTypeOptions().join('|'), TYPES.join('|'));
+  eq('journal: the filter tabs are English', JTabLabels().join('|'), ['All', ...TYPES].join('|'));
+  eq('journal: the save button is English', JSave(), 'Save entry');
+  eq('journal: the composer placeholder is English', JPlaceholder(),
+    'What happened, what you noticed, what you are taking from it…');
+  eq('journal: the mood group is announced in English', JMoodAria(), 'Mood');
+  eq('journal: the entries heading is English', JSection().join('|'), 'Entries');
+  eq('journal: the empty state is English', JEmpty(), 'Nothing written yet for this filter.');
+  eq('journal: the filter controls are announced in English', JFilterAria(),
+    'From date|To date|Filter by tag|Search entries');
+  eq('journal: the tag filter offers "All tags"', JAllTags(), 'All tags');
+  eq('journal: the clear button is English', JClear(), 'Clear');
+
+  const jHash = dj.location.hash;
+  eq('journal: switching to Hindi succeeds', wj.I18n.set('hi'), true);
+  eq('journal: switching re-renders the journal in place', dj.location.hash, jHash);
+  const hij = wj.I18n.data.hi;
+  eq('journal: the heading is Hindi', JH(), hij['nav.journal']);
+  eq('journal: the lede is Hindi', JLede(), hij['view.journal.lede']);
+  eq('journal: the composer heading is Hindi', JBlockHead(), hij['view.journal.new']);
+  eq('journal: the entry types are Hindi', JTypeOptions().join('|'),
+    TYPE_KEYS.map(k => hij[k]).join('|'));
+  eq('journal: the filter tabs are Hindi', JTabLabels().join('|'),
+    [hij['view.journal.tabs.all'], ...TYPE_KEYS.map(k => hij[k])].join('|'));
+  eq('journal: the save button is Hindi', JSave(), hij['view.journal.save']);
+  eq('journal: the composer placeholder is Hindi', JPlaceholder(), hij['view.journal.text.placeholder']);
+  eq('journal: the mood group is announced in Hindi', JMoodAria(), hij['view.journal.mood.aria']);
+  eq('journal: the entries heading is Hindi', JSection().join('|'), hij['view.journal.entries']);
+  eq('journal: the empty state is Hindi', JEmpty(), hij['view.journal.empty']);
+  eq('journal: the filter controls are announced in Hindi', JFilterAria(),
+    ['view.journal.filter.from', 'view.journal.filter.to', 'view.journal.filter.tag',
+      'view.journal.filter.search.aria'].map(k => hij[k]).join('|'));
+  eq('journal: the tag filter is Hindi', JAllTags(), hij['view.journal.filter.tag.all']);
+  eq('journal: the clear button is Hindi', JClear(), hij['view.journal.filter.clear']);
+  ok('journal: no English chrome leaks into the Hindi journal',
+    !/\b(Journal type|New entry|Save entry|All tags|Entries|Daily Journal|Guided Journal|Free Writing|Book Journal|Exercise Journal|From date|To date|Filter by tag|Search entries|Clear|Mood)\b/
+      .test([JH(), JLede(), JBlockHead(), ...JTypeOptions(), ...JTabLabels(), JSave(),
+        JPlaceholder(), JMoodAria(), ...JSection(), JEmpty(), JFilterAria(), JAllTags(), JClear()].join(' ')),
+    [JH(), JBlockHead(), ...JTypeOptions()].join(' '));
+
+  /* The prompt attached to a type is content and stays in the language it was
+     written in; the label in front of it is chrome and follows the interface. */
+  const typeSel = dj.getElementById('j-type');
+  typeSel.value = 'guided';
+  typeSel.dispatchEvent(new wj.Event('change'));
+  ok('journal: the prompt prefix is Hindi while the prompt itself is content',
+    dj.getElementById('j-prompt').textContent.trim().indexOf(hij['view.journal.prompt']) === 0,
+    dj.getElementById('j-prompt').textContent.slice(0, 40));
+  typeSel.value = 'book';
+  typeSel.dispatchEvent(new wj.Event('change'));
+  eq('journal: choosing a chapter-bound type reveals the chapter picker', 
+    dj.getElementById('j-chapter-row').style.display, 'block');
+  eq('journal: the chapter label is Hindi',
+    dj.querySelector('label[for="j-chapter"]').textContent.trim(), hij['view.journal.chapter.label']);
+
+  eq('journal: switching to Gujarati succeeds', wj.I18n.set('gu'), true);
+  eq('journal: the heading is Gujarati', JH(), wj.I18n.data.gu['nav.journal']);
+  eq('journal: the empty state is Gujarati', JEmpty(), wj.I18n.data.gu['view.journal.empty']);
+  eq('journal: switching back to English succeeds', wj.I18n.set('en'), true);
+  eq('journal: switching back restores the English heading', JH(), 'Journal');
+
+  /* A journal with an entry in it, so the per-entry chrome is on screen: the type
+     label, the mood score and the two actions with the aria-labels they carry. */
+  const seeded = JSON.stringify({
+    settings: { theme: 'light', lang: 'en' },
+    journal: [{ id: 'j-seed', date: '2026-11-20', text: 'A seeded entry.', mood: 3,
+      type: 'daily', tags: ['calm'], chapterId: null, createdAt: 1 }]
+  });
+  const w9 = bootAt('#/journal', seeded);
+  const d9 = w9.document;
+  const entryHead = () => d9.querySelector('#main .entry-card .entry-head').textContent.trim();
+  const entryActions = () => [...d9.querySelectorAll('#main .entry-card .entry-actions button')];
+  const actionText = () => entryActions().map(b => b.textContent.trim()).join('|');
+  const actionAria = () => entryActions().map(b => b.getAttribute('aria-label')).join('|');
+  ok('journal: a saved entry renders with its type and mood score',
+    entryHead().indexOf('Daily Journal') >= 0 && entryHead().indexOf('mood 3/5') >= 0, entryHead());
+  eq('journal: the per-entry actions are English', actionText(), 'Edit|Delete');
+  eq('journal: the per-entry actions name what they act on', actionAria(), 'Edit entry|Delete entry');
+  eq('journal: switching to Hindi succeeds on a populated journal', w9.I18n.set('hi'), true);
+  const hi9 = w9.I18n.data.hi;
+  ok('journal: the entry type and mood score are Hindi',
+    entryHead().indexOf(hi9['view.journal.type.daily']) >= 0 &&
+    entryHead().indexOf(hi9['view.journal.mood.score'] + ' 3/5') >= 0, entryHead());
+  eq('journal: the per-entry actions are Hindi', actionText(),
+    [hi9['view.journal.edit'], hi9['view.journal.delete']].join('|'));
+  eq('journal: the per-entry aria-labels are Hindi', actionAria(),
+    [hi9['view.journal.edit.aria'], hi9['view.journal.delete.aria']].join('|'));
+  ok('journal: no English leaks through an entry card',
+    !/\b(Daily Journal|Edit|Delete|mood)\b/.test(entryHead() + ' ' + actionText() + ' ' + actionAria()),
+    entryHead() + ' ' + actionText());
+
   /* ------------------------------------------------------------ fallback path */
   const w3 = boot();
   const fallback = w3.I18n.t('nav.library', 'Library');
