@@ -25,13 +25,20 @@ The project's constraints shape the roadmap: **no backend, no accounts, no runti
   Gujarati. 51 keys (135 in total); `tests/i18n.test.js` grew from 96 to 125 assertions.
   The 20 s dwell interval now stops when you leave the Reader instead of counting time
   against a chapter that is no longer on screen.
+- **Localisation, step 5 (3.8.0)** — the Journal: the heading and lede, the six entry-type
+  labels, the composer's labels and placeholder, the mood and filter `aria-label`s, the
+  entries heading and empty state, and each entry's type, mood score and Edit/Delete
+  actions, in English, Hindi and Gujarati. 36 keys (171 in total); `tests/i18n.test.js`
+  grew from 125 to 174 assertions. The dead `function renderJournal` / `entryCard` that
+  the later assignments overwrote are gone.
 - **Optional service worker (3.2.0)** — served over http(s) the app registers `sw.js`: cache-first for same-origin GETs, a cache named for the release so a new version cannot serve the old shell, nothing else intercepted. Opened from disk it is unchanged. *Still true:* installability is the browser's call and Chrome also wants a manifest, which this app does not ship.
 
 ## Next
 
-- **Localisation, continued** — the shell (3.4.0) and the Today screen (3.5.0) ship in
-  Hindi and Gujarati (see [`I18N.md`](I18N.md)). What is left is the other five views —
-  Journal, Trackers, Challenges, Insights, Settings — plus modals and toasts. The pattern is settled and costs three steps per view: wrap the English in
+- **Localisation, continued** — the shell (3.4.0), Today (3.5.0), the Library (3.6.0),
+  the Reader (3.7.0) and the Journal (3.8.0) ship in Hindi and Gujarati (see
+  [`I18N.md`](I18N.md)). What is left is four views — Trackers, Challenges, Insights,
+  Settings — plus modals and toasts. The pattern is settled and costs three steps per view: wrap the English in
   `t("key","English")`, run `extract-strings.py --write`, translate the new keys.
   Right-to-left support is unbuilt and has nothing to mirror yet — Hindi and Gujarati
   are both LTR.
