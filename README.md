@@ -1,4 +1,9 @@
 
+<!-- visual:start -->
+<p align="center">
+  <img src="assets/readme/card.svg" alt="conqueror-os — A private, offline resilience workspace in a single HTML file — read, reflect, journal, track and review." width="100%">
+</p>
+<!-- visual:end -->
 
 <!-- shot:start -->
 
