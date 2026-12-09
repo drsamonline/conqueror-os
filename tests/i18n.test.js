@@ -97,12 +97,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const id = href.replace('#/', '');
     if (id) used.add('nav.' + id);
   });
-  /* Keys rendered from a t("key","English") call site are declared in the source,
-     not in the markup — so they are read off the very source the app runs, not
-     kept in a hand-list that rots the moment a view is localised. */
-  const callSites = [...appjs.matchAll(/\bt\("([a-z0-9][a-z0-9.\-]*)"\s*,\s*"/g)].map(m => m[1]);
-  ok('catalogue: the source declares call-site strings', callSites.length >= 1, callSites.length + ' call sites');
-  callSites.forEach(k => used.add(k));
+  ['shell.recent.empty', 'shell.skip'].forEach(k => used.add(k));
+
+  /* The other two declaring sites: t() call sites in the render functions, and the
+     tracker type table. Both are read by tools/extract-strings.py, so both have to
+     be counted here or a key they declare would look orphaned the moment it is
+     added — and a key they stop declaring would look fine. */
+  const callKeys = [...appjs.matchAll(/\bt\("([a-z0-9][a-z0-9.\-]*)"\s*,\s*"/g)].map(m => m[1]);
+  ok('source: the render functions declare translatable strings', callKeys.length >= 20, callKeys.length + ' call sites');
+  callKeys.forEach(k => used.add(k));
+  const typeKeys = [...html.matchAll(/i18nKey:"([^"]+)"/g)].map(m => m[1]);
+  eq('source: every tracker type declares a catalogue key', typeKeys.length, 5);
+  typeKeys.forEach(k => used.add(k));
+  const undeclared = [...callKeys, ...typeKeys].filter(k => !(k in en));
+  ok('catalogue: every call site and type key has an English string', undeclared.length === 0, undeclared.join(','));
   const orphans = enKeys.filter(k => !used.has(k));
   ok('catalogue: no orphaned key that nothing renders', orphans.length === 0, orphans.join(','));
 
@@ -147,6 +155,51 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   eq('switch: the language is Gujarati', I18n.current(), 'gu');
   ok('switch: the navigation is Gujarati', nav().indexOf('પુસ્તકાલય') >= 0, nav().join('|'));
 
+  /* ------------------------------------------------------ the Trackers view */
+  const w4 = boot();
+  w4.location.hash = '#/trackers';
+  w4.dispatchEvent(new w4.Event('hashchange'));
+  const tv = w4.document;
+  eq('trackers: the heading is English', tv.querySelector('#main h1').textContent.trim(), 'Trackers');
+  eq('trackers: the save button is English', tv.getElementById('t-save').textContent.trim(), 'Save entry');
+  const enTabs = [...tv.querySelectorAll('#tracker-tabs button')].map(b => b.textContent.trim());
+  ok('trackers: the type tabs are English', enTabs[1] === 'Sleep (hrs)', enTabs.join('|'));
+  eq('trackers: the bars say what they are', tv.querySelector('.bar-chart').getAttribute('aria-label'),
+    'Bars: the daily value, last 14 days');
+  eq('trackers: the trend line names the tracker it belongs to',
+    tv.querySelector('.spark').getAttribute('aria-label'), 'Trend of Mood');
+  eq('trackers: the heatmap names the tracker it belongs to',
+    tv.querySelector('.heatmap').getAttribute('aria-label'), 'Calendar heatmap of Mood');
+  eq('trackers: the legend is in the catalogue', tv.querySelector('.hint').textContent.indexOf('7-day average') >= 0, true);
+  ok('trackers: the empty state is English',
+    tv.querySelector('#tracker-list .empty-state').textContent.trim().indexOf('No entries yet') >= 0);
+
+  eq('trackers: the language switch reaches the view', w4.I18n.set('hi'), true);
+  eq('trackers: the heading is Hindi', tv.querySelector('#main h1').textContent.trim(), w4.I18n.data.hi['trackers.title']);
+  eq('trackers: the save button is Hindi', tv.getElementById('t-save').textContent.trim(), w4.I18n.data.hi['trackers.save']);
+  const hiTabs = [...tv.querySelectorAll('#tracker-tabs button')].map(b => b.textContent.trim());
+  eq('trackers: the type tabs are Hindi', hiTabs[1], w4.I18n.data.hi['trackers.type.sleep']);
+  ok('trackers: the log heading names the type in Hindi',
+    tv.querySelector('#main h4').textContent.trim().indexOf(w4.I18n.data.hi['trackers.type.mood']) >= 0,
+    tv.querySelector('#main h4').textContent.trim());
+  ok('trackers: the empty state is Hindi',
+    tv.querySelector('#tracker-list .empty-state').textContent.trim().indexOf(w4.I18n.data.hi['trackers.empty']) >= 0,
+    tv.querySelector('#tracker-list .empty-state').textContent.trim());
+  eq('trackers: the bars are Hindi', tv.querySelector('.bar-chart').getAttribute('aria-label'),
+    w4.I18n.data.hi['trackers.chart.bars']);
+  eq('trackers: the trend label is Hindi and names the tracker',
+    tv.querySelector('.spark').getAttribute('aria-label'),
+    w4.I18n.data.hi['trackers.chart.trend'] + ' ' + w4.I18n.data.hi['trackers.type.mood']);
+  eq('trackers: the heatmap label is Hindi and names the tracker',
+    tv.querySelector('.heatmap').getAttribute('aria-label'),
+    w4.I18n.data.hi['trackers.heatmap'] + ' ' + w4.I18n.data.hi['trackers.type.mood']);
+  ok('trackers: the legend is Hindi', tv.querySelector('.hint').textContent.indexOf(w4.I18n.data.hi['trackers.chart.average']) >= 0,
+    tv.querySelector('.hint').textContent.trim());
+  eq('trackers: the delete action is Hindi', w4.I18n.data.hi['trackers.delete'] === 'Delete', false);
+  eq('trackers: the language switch reaches Gujarati too', w4.I18n.set('gu'), true);
+  eq('trackers: the type tabs are Gujarati', tv.querySelectorAll('#tracker-tabs button')[0].textContent.trim(),
+    w4.I18n.data.gu['trackers.type.mood']);
+
   /* --------------------------------------------------------------- refusals */
   eq('refuse: an unknown language is rejected', I18n.set('fr'), false);
   eq('refuse: the previous language survives the refusal', I18n.current(), 'gu');
@@ -163,8 +216,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   eq('persistence: a reload keeps <html lang> in step', w2.document.documentElement.lang, 'gu');
 
   /* ------------------------------------------- the Today view speaks too (v3.5) */
-  const w4 = boot();
-  const d4 = w4.document;
+  const wT = boot();
+  const d4 = wT.document;
   const H = () => d4.querySelector('#main h1').textContent.trim();
   const sections = () => [...d4.querySelectorAll('#main .section-title')].map(e => e.textContent.trim());
   const widgetHeads = () => [...d4.querySelectorAll('#main .widget h3')].map(e => e.textContent.trim());
@@ -182,17 +235,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   eq('view: the streak counts in English', d4.querySelector('#main .streak-num').textContent.trim(), '0 days');
 
   const hashBefore = d4.location.hash;
-  eq('view: switching to Hindi succeeds', w4.I18n.set('hi'), true);
+  eq('view: switching to Hindi succeeds', wT.I18n.set('hi'), true);
   eq('view: switching re-renders the view in place, without a navigation', d4.location.hash, hashBefore);
-  eq('view: the Today heading is Hindi', H(), w4.I18n.data.hi['view.today.title']);
-  eq('view: the lede is Hindi', lede().textContent.trim(), w4.I18n.data.hi['view.today.lede']);
+  eq('view: the Today heading is Hindi', H(), wT.I18n.data.hi['view.today.title']);
+  eq('view: the lede is Hindi', lede().textContent.trim(), wT.I18n.data.hi['view.today.lede']);
   ok('view: the mission widget is Hindi',
-    widgetHeads().indexOf(w4.I18n.data.hi['view.today.mission.title']) >= 0, widgetHeads().join('|'));
+    widgetHeads().indexOf(wT.I18n.data.hi['view.today.mission.title']) >= 0, widgetHeads().join('|'));
   eq('view: the section titles are Hindi', sections().join('|'),
     ['view.today.prompt.title', 'view.today.onthisday', 'view.today.quotes', 'view.today.shortcuts']
-      .map(k => w4.I18n.data.hi[k]).join('|'));
+      .map(k => wT.I18n.data.hi[k]).join('|'));
   ok('view: the streak counts in Hindi',
-    d4.querySelector('#main .streak-num').textContent.trim().endsWith(w4.I18n.data.hi['view.today.day.other']),
+    d4.querySelector('#main .streak-num').textContent.trim().endsWith(wT.I18n.data.hi['view.today.day.other']),
     d4.querySelector('#main .streak-num').textContent);
   ok('view: a translated line keeps its markup instead of escaping it',
     d4.querySelector('#main p.muted kbd') !== null, 'no <kbd> survived translation');
@@ -200,9 +253,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     !/Today|Reading Progress|Review Queue|On this day|Favorite quotes|Shortcuts|Continue reading/.test(d4.querySelector('#main').textContent),
     d4.querySelector('#main').textContent.slice(0, 160));
 
-  eq('view: switching to Gujarati succeeds', w4.I18n.set('gu'), true);
-  eq('view: the Today heading is Gujarati', H(), w4.I18n.data.gu['view.today.title']);
-  eq('view: switching back to English succeeds', w4.I18n.set('en'), true);
+  eq('view: switching to Gujarati succeeds', wT.I18n.set('gu'), true);
+  eq('view: the Today heading is Gujarati', H(), wT.I18n.data.gu['view.today.title']);
+  eq('view: switching back to English succeeds', wT.I18n.set('en'), true);
   eq('view: switching back restores the English view', H(), 'Today');
 
   /* ------------------------------------------------------------ fallback path */
