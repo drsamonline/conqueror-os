@@ -200,6 +200,84 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   eq('trackers: the type tabs are Gujarati', tv.querySelectorAll('#tracker-tabs button')[0].textContent.trim(),
     w4.I18n.data.gu['trackers.type.mood']);
 
+  /* ------------------------------------ the Trackers tail: the correlation result,
+     the New-tracker prompts and the edit modal. These were the last English in the
+     view, and each was English for a different reason: the sentence was assembled
+     from English fragments inline, the two prompts were literals, and editTracker's
+     entry was a local named `t` that shadowed the translate function - so that modal
+     could not be translated at all, however complete the catalogue was. */
+  eq('tail: back to Hindi', w4.I18n.set('hi'), true);
+  const ph = s => (String(s).match(/\{[a-z]+\}/g) || []).sort().join(',');
+  eq('placeholders: the correlation sentence has four, in English',
+    ph(w4.I18n.data.en['trackers.corr.result']), '{direction},{n},{r},{strength}');
+  for (const lang of w4.I18n.langs) {
+    eq(`placeholders: ${lang} keeps all four in the correlation sentence`,
+      ph(w4.I18n.data[lang]['trackers.corr.result']), '{direction},{n},{r},{strength}');
+  }
+
+  // the correlation with nothing to correlate
+  tv.getElementById('corr-go').click();
+  eq('correlation: "not enough days" is Hindi',
+    tv.getElementById('corr-out').textContent.trim(), w4.I18n.data.hi['trackers.corr.few']);
+
+  // ...and with four overlapping days of two trackers
+  const dayKey = i => { const d = new Date(); d.setDate(d.getDate() - i);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const seed = { settings: { lang: 'hi' }, trackers: [] };
+  for (let i = 0; i < 4; i++) {
+    seed.trackers.push({ id: 'm' + i, trackerType: 'mood', date: dayKey(i), value: 1 + i, notes: '', createdAt: 1 });
+    seed.trackers.push({ id: 's' + i, trackerType: 'sleep', date: dayKey(i), value: 8 - i, notes: '', createdAt: 1 });
+  }
+  const w5 = boot(JSON.stringify(seed));
+  w5.location.hash = '#/trackers';
+  w5.dispatchEvent(new w5.Event('hashchange'));
+  const tv5 = w5.document;
+  tv5.getElementById('corr-a').value = 'mood';
+  tv5.getElementById('corr-b').value = 'sleep';
+  tv5.getElementById('corr-go').click();
+  const res = tv5.getElementById('corr-out').textContent.trim();
+  ok('correlation: the result sentence is Hindi', res.indexOf('\u092a\u093f\u092f\u0930\u094d\u0938\u0928') === 0, res);
+  ok('correlation: it reports the real r and the real day count', /-?\d\.\d\d/.test(res) && res.indexOf('4') >= 0, res);
+  ok('correlation: no placeholder survives into the page', res.indexOf('{') === -1, res);
+  const words = ['trackers.corr.strong', 'trackers.corr.moderate', 'trackers.corr.weak'];
+  ok('correlation: the strength word comes from the catalogue',
+    words.some(k => res.indexOf(w5.I18n.data.hi[k]) >= 0), res);
+
+  // the edit modal
+  const editBtn = tv5.querySelector('[data-edit-tracker]');
+  ok('edit: the entries list offers an Edit action', !!editBtn);
+  editBtn.click();
+  await sleep(30);
+  /* the NEWEST overlay: a first run already carries the welcome dialog, so a
+     querySelector on the first one would test that dialog instead */
+  const topModal = () => { const all = [...tv5.querySelectorAll('.x-overlay')]; return all.length ? all[all.length - 1].querySelector('.x-modal') : null; };
+  const box = topModal();
+  ok('edit: the modal opened', !!box);
+  eq('edit: the heading is Hindi', box.querySelector('h3').textContent.trim(), w5.I18n.data.hi['trackers.edit.title']);
+  eq('edit: the Save button is Hindi', box.querySelector('[data-save]').textContent.trim(), w5.I18n.data.hi['trackers.modal.save']);
+  eq('edit: the Cancel button is Hindi', box.querySelector('[data-no]').textContent.trim(), w5.I18n.data.hi['trackers.modal.cancel']);
+  ok('edit: no English label survives in the modal',
+    ['Edit entry', 'Cancel', 'Save', 'Date', 'Value', 'Notes'].every(w => box.textContent.indexOf(w) === -1),
+    box.textContent.trim().slice(0, 120));
+  box.querySelector('[data-no]').click();
+
+  // the New-tracker prompts
+  tv5.querySelector('[data-new]').click();
+  await sleep(30);
+  const p1 = topModal();
+  ok('new tracker: the first prompt opened', !!p1);
+  eq('new tracker: the first title is Hindi', p1.querySelector('h3').textContent.trim(), w5.I18n.data.hi['trackers.new.title']);
+  eq('new tracker: the first prompt text is Hindi', p1.querySelector('p').textContent.trim(), w5.I18n.data.hi['trackers.new.name']);
+  p1.querySelector('[data-in]').value = '\u092a\u093e\u0928\u0940';
+  p1.querySelector('[data-yes]').click();
+  await sleep(30);
+  const p2 = topModal();
+  ok('new tracker: the second prompt opened', !!p2);
+  eq('new tracker: the second title is Hindi', p2.querySelector('h3').textContent.trim(), w5.I18n.data.hi['trackers.new.type']);
+  eq('new tracker: the second prompt text is Hindi', p2.querySelector('p').textContent.trim(), w5.I18n.data.hi['trackers.new.type.hint']);
+  p2.querySelector('[data-no]').click();
+  await sleep(30);
+
   /* --------------------------------------------------------------- refusals */
   eq('refuse: an unknown language is rejected', I18n.set('fr'), false);
   eq('refuse: the previous language survives the refusal', I18n.current(), 'gu');
