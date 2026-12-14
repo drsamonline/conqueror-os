@@ -11,7 +11,8 @@ Three places declare a translatable string, and all three are read here:
   1. markup      <h3 data-i18n="shell.recent">Recent</h3>
                  <nav data-i18n-attr="aria-label:aria.primary">
   2. nav table   {id:"library", label:"Library", i18n:"nav.library", icon:"book"}
-  3. call sites  t("shell.recent.empty","Nothing yet")
+  3. type table  {id:"mood", label:"Mood", i18nKey:"trackers.type.mood", scale:5}
+  4. call sites  t("shell.recent.empty","Nothing yet")
 
 The English value always comes from the source above, never from the catalogue —
 that is what makes drift impossible rather than merely unlikely.
@@ -40,6 +41,11 @@ TEXT_RE = re.compile(
 )
 ATTR_HOST_RE = re.compile(r'<([a-zA-Z][\w-]*)\b([^>]*\bdata-i18n-attr="([^"]+)"[^>]*)>', re.S)
 NAV_RE = re.compile(r'\{id:"([a-z][a-z0-9-]*)",\s*label:"([^"]*)",\s*i18n:"([^"]+)"')
+# A definition table whose rows are rendered, not declared in markup: the tracker
+# types. They use i18nKey rather than i18n so the two markers stay countable on
+# their own — an entry that stopped declaring a key would shrink the catalogue
+# silently, which is the failure the count guard above exists to catch.
+TYPE_RE = re.compile(r'\{id:"([a-z][a-z0-9-]*)",\s*label:"([^"]*)",\s*i18nKey:"([^"]+)"')
 CALL_RE = re.compile(r'\bt\("([a-z0-9][a-z0-9.\-]*)"\s*,\s*"([^"]*)"\)')
 BLOCK_RE = re.compile(
     r'<script id="i18n-data" type="application/json">(.*?)</script>', re.S
@@ -67,7 +73,7 @@ def add(table, key, value, where):
 
 
 def read_source(html):
-    """English, keyed, from the three declaring sites. Never from a catalogue."""
+    """English, keyed, from the four declaring sites. Never from a catalogue."""
     english, where = {}, {}
 
     # Every declaring site is counted twice: once by a loose marker and once by the
@@ -77,6 +83,7 @@ def read_source(html):
         ('data-i18n="', TEXT_RE),
         ('data-i18n-attr="', ATTR_HOST_RE),
         ('i18n:"', NAV_RE),
+        ('i18nKey:"', TYPE_RE),
         (r'\bt\("', CALL_RE),
     ):
         declared = len(re.findall(marker, html))
@@ -114,6 +121,10 @@ def read_source(html):
     for _id, label, key in NAV_RE.findall(html):
         add(english, key, unescape(label), "nav table")
         where[key] = "nav table"
+
+    for _id, label, key in TYPE_RE.findall(html):
+        add(english, key, unescape(label), "type table")
+        where[key] = "type table"
 
     for key, text in CALL_RE.findall(html):
         add(english, key, unescape(text), "call site")
