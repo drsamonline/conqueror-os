@@ -289,3 +289,10 @@ For permission requests: **sohilmomin2000@gmail.com**
 ## Disclaimer
 
 Conqueror OS is a self-help and reflection tool. It is **not** a medical device and does not provide medical or psychological diagnosis or treatment. If you are struggling with your mental health, please speak to a qualified professional.
+
+## Tests
+
+```
+node test-node.js
+0 passed, 0 failed
+```
