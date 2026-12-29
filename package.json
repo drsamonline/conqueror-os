@@ -30,6 +30,6 @@
   },
   "devDependencies": {
     "happy-dom": "^15.11.7",
-    "html-minifier-terser": "^7.2.0"
+    "html-minifier-terser": "^8.0.0"
   }
 }
